@@ -50,7 +50,16 @@
     @apply py-1.5 px-1 border-0 rounded-lg cursor-pointer text-xs bg-transparent text-inherit transition-colors hover:bg-black/5 dark:hover:bg-white/10 text-center;
 }
 
-.vkm-dp-month-item.active {
+.vkm-dp-month-item:disabled {
+    @apply opacity-25 cursor-default hover:bg-transparent dark:hover:bg-transparent;
+}
+
+.vkm-dp-month-item.today:not(.selected):not(.active) {
+    @apply outline outline-1 outline-black/30 dark:outline-white/35 font-semibold;
+}
+
+.vkm-dp-month-item.active,
+.vkm-dp-month-item.selected {
     @apply bg-black/85 text-white dark:bg-white/90 dark:text-black font-semibold;
 }
 

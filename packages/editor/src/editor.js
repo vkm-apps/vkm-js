@@ -13,7 +13,9 @@ export default function editorPlugin(Alpine) {
         model: model,
         wire: $wire,
         watchFor: watchFor,
-        editor: null,
+        get editor() {
+            return this.$refs.editor;
+        },
         content: null,
         activeDropdown: null,
 
@@ -29,9 +31,6 @@ export default function editorPlugin(Alpine) {
 
         // Stored handler refs for proper cleanup
         _selectionChangeHandler: null,
-        _contextMenuClickHandler: null,
-        _contextMenuScrollHandler: null,
-        _contextMenuEscHandler: null,
         _dropdownClickHandler: null,
 
         // Debounced save to Livewire
@@ -41,11 +40,10 @@ export default function editorPlugin(Alpine) {
         }, 500),
 
         init() {
-            this.editor = this.$refs.editor;
             this.content = this.wire.get(this.model);
 
             this.loadModules();
-            this.bindContextMenuListeners();
+            this.bindDropdownListeners();
 
             // Support dynamic model changes like artists.dance that may change to artists.pop
             if (this.watchFor) {
@@ -60,6 +58,7 @@ export default function editorPlugin(Alpine) {
                     // Update content from Livewire
                     this.content = this.$wire.get(this.model);
                     if (this.editor) this.editor.innerHTML = this.content ?? '';
+                    if (this.image) this.image.clearSelection();
                 });
             }
 
@@ -74,7 +73,7 @@ export default function editorPlugin(Alpine) {
                     const range = selection.getRangeAt(0);
                     if (this.editor && this.editor.contains(range.commonAncestorContainer)) {
                         if (this.image) {
-                            this.image.lastSelection = range;
+                            this.image.setLastSelection(range);
                         }
                     }
                 }
@@ -89,19 +88,6 @@ export default function editorPlugin(Alpine) {
                 this._selectionChangeHandler = null;
             }
 
-            // Remove context menu document listeners
-            if (this._contextMenuClickHandler) {
-                document.removeEventListener('click', this._contextMenuClickHandler);
-                this._contextMenuClickHandler = null;
-            }
-            if (this._contextMenuScrollHandler) {
-                document.removeEventListener('scroll', this._contextMenuScrollHandler, true);
-                this._contextMenuScrollHandler = null;
-            }
-            if (this._contextMenuEscHandler) {
-                document.removeEventListener('keydown', this._contextMenuEscHandler);
-                this._contextMenuEscHandler = null;
-            }
             if (this._dropdownClickHandler) {
                 document.removeEventListener('click', this._dropdownClickHandler);
                 this._dropdownClickHandler = null;
@@ -123,37 +109,7 @@ export default function editorPlugin(Alpine) {
             }
         },
 
-        bindContextMenuListeners() {
-            // Each handler is scoped to THIS editor's context menu via this.id.
-            // Using named refs (not @click.away) avoids cross-editor interference
-            // where Alpine's always-active document listeners on hidden elements
-            // can suppress right-click events in earlier editors on the page.
-
-            const getMenu = () => document.getElementById(this.id + '_table_context_menu');
-
-            // Close on outside click
-            this._contextMenuClickHandler = (e) => {
-                if (!this.table?.tableContext?.show) return;
-                const menu = getMenu();
-                if (!menu || !menu.contains(e.target)) {
-                    this.table.tableContext.show = false;
-                }
-            };
-
-            // Close on scroll (context menu position would be stale)
-            this._contextMenuScrollHandler = () => {
-                if (this.table?.tableContext?.show) {
-                    this.table.tableContext.show = false;
-                }
-            };
-
-            // Close on Escape
-            this._contextMenuEscHandler = (e) => {
-                if (e.key === 'Escape' && this.table?.tableContext?.show) {
-                    this.table.tableContext.show = false;
-                }
-            };
-
+        bindDropdownListeners() {
             // Close toolbar dropdowns on outside click
             this._dropdownClickHandler = (e) => {
                 if (!this.activeDropdown) return;
@@ -164,9 +120,6 @@ export default function editorPlugin(Alpine) {
                 }
             };
 
-            document.addEventListener('click', this._contextMenuClickHandler);
-            document.addEventListener('scroll', this._contextMenuScrollHandler, true);
-            document.addEventListener('keydown', this._contextMenuEscHandler);
             document.addEventListener('click', this._dropdownClickHandler);
         },
 

@@ -44,8 +44,13 @@ export default function (Alpine) {
             .vkm-dp-long-day { font-size: 11px; opacity: .5; }
             .vkm-dp-month-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px 12px 14px; }
             .vkm-dp-month-item { padding: 7px 4px; border: none; border-radius: 7px; cursor: pointer; font-size: 12px; background: transparent; color: inherit; }
-            .vkm-dp-month-item.active { background: rgba(0,0,0,0.85); color: #fff; }
-            .dark .vkm-dp-month-item.active { background: rgba(255,255,255,0.9); color: #000; }
+            .vkm-dp-month-item.active,
+            .vkm-dp-month-item.selected { background: rgba(0,0,0,0.85); color: #fff; font-weight: 700; }
+            .dark .vkm-dp-month-item.active,
+            .dark .vkm-dp-month-item.selected { background: rgba(255,255,255,0.9); color: #000; }
+            .vkm-dp-month-item.today:not(.selected):not(.active) { outline: 1.5px solid rgba(0,0,0,0.3); }
+            .dark .vkm-dp-month-item.today:not(.selected):not(.active) { outline-color: rgba(255,255,255,0.35); }
+            .vkm-dp-month-item:disabled { opacity: 0.25; cursor: default; }
             .vkm-dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; padding: 4px 12px 14px; }
             .vkm-dp-wd { text-align: center; font-size: 10px; font-weight: 600; opacity: .4; padding: 4px 0; }
             .vkm-dp-day { border: none; border-radius: 7px; cursor: pointer; padding: 6px 0; font-size: 12px; text-align: center; width: 100%; background: transparent; color: inherit; }
@@ -77,8 +82,9 @@ export default function (Alpine) {
         const isStart = modifiers.includes('start');
         const isEnd   = modifiers.includes('end');
         const isLive  = modifiers.includes('live');
-        const hasTime = modifiers.includes('time');
-        const locale  = modifiers.find(m => !['range', 'start', 'end', 'live', 'time'].includes(m)) || 'en';
+        const isMonth = modifiers.includes('month');
+        const hasTime = !isMonth && modifiers.includes('time');
+        const locale  = modifiers.find(m => !['range', 'start', 'end', 'live', 'time', 'month'].includes(m)) || 'en';
         const model   = el.dataset.model || null;
         const name    = el.dataset.name  || null;
         const group   = el.dataset.rangeGroup || null;
@@ -119,9 +125,13 @@ export default function (Alpine) {
         }
 
         function currentIso() {
-            if (!selYear || !selMonth || !selDay) return null;
+            if (!selYear || !selMonth) return null;
             const y = String(selYear);
             const m = String(selMonth).padStart(2, '0');
+            if (isMonth) {
+                return `${y}-${m}`;
+            }
+            if (!selDay) return null;
             const d = String(selDay).padStart(2, '0');
             if (!hasTime) {
                 return `${y}-${m}-${d}`;
@@ -132,6 +142,12 @@ export default function (Alpine) {
         }
 
         function displayToIso(display) {
+            if (isMonth) {
+                if (!display || display.length < 7) return null;
+                const [y, m] = display.trim().split('/').map(Number);
+                if (!y || !m || m < 1 || m > 12) return null;
+                return `${y}-${String(m).padStart(2, '0')}`;
+            }
             if (!display || display.length < 10) return null;
             const parts = display.trim().split(' ');
             const dateStr = parts[0];
@@ -161,6 +177,11 @@ export default function (Alpine) {
             if (!iso) return '';
             const [datePart, timePart] = iso.includes('T') ? iso.split('T') : iso.split(' ');
             const parts = (datePart || '').split('-');
+            if (isMonth) {
+                if (parts.length < 2) return '';
+                const [y, m] = parts;
+                return `${y}/${m.padStart(2, '0')}`;
+            }
             if (parts.length !== 3) return '';
             const [y, m, d] = parts;
             let res = `${y}/${m.padStart(2, '0')}/${d.padStart(2, '0')}`;
@@ -223,6 +244,18 @@ export default function (Alpine) {
             if (!iso) return;
             const [datePart, timePart] = iso.includes('T') ? iso.split('T') : iso.split(' ');
             const parts = (datePart || '').split('-');
+            if (isMonth) {
+                if (parts.length < 2) return;
+                selYear   = parseInt(parts[0]);
+                selMonth  = parseInt(parts[1]);
+                selDay    = null;
+                viewYear  = selYear;
+                viewMonth = selMonth;
+                if (updateInput) {
+                    el.value = isoToDisplay(iso);
+                }
+                return;
+            }
             if (parts.length !== 3) return;
             selYear  = parseInt(parts[0]);
             selMonth = parseInt(parts[1]);
@@ -285,11 +318,21 @@ export default function (Alpine) {
             return new Date(viewYear, viewMonth - 1, day) < new Date(sy, sm - 1, sd);
         }
 
+        function isMonthDisabled(month) {
+            if (!isRange || !isEnd) return false;
+            const partner = getPartnerEl();
+            if (!partner?.value) return false;
+            const startIso = displayToIso(partner.value);
+            if (!startIso) return false;
+            const [sy, sm] = startIso.split('-').map(Number);
+            return viewYear < sy || (viewYear === sy && month < sm);
+        }
+
         // ── Popup positioning ────────────────────────────────────────────────
         function positionPopup() {
             if (!popup) return;
             const rect        = el.getBoundingClientRect();
-            const popH        = popup.offsetHeight || (hasTime ? 370 : 320);
+            const popH        = popup.offsetHeight || (hasTime ? 370 : (isMonth ? 220 : 320));
             const popW        = popup.offsetWidth || 288;
             const spaceBelow  = window.innerHeight - rect.bottom;
 
@@ -338,15 +381,17 @@ export default function (Alpine) {
             const center = mk('div', 'vkm-dp-center');
             const monthYearRow = mk('div', 'vkm-dp-month-year');
 
-            const monthBtn = mk('button', 'vkm-dp-month-btn', { type: 'button' });
-            monthBtn.textContent = monthName(viewYear, viewMonth);
-            monthBtn.addEventListener('click', e => {
-                e.stopPropagation();
-                showMonths = !showMonths;
-                editYear   = false;
-                renderPopup();
-            });
-            monthYearRow.appendChild(monthBtn);
+            if (!isMonth) {
+                const monthBtn = mk('button', 'vkm-dp-month-btn', { type: 'button' });
+                monthBtn.textContent = monthName(viewYear, viewMonth);
+                monthBtn.addEventListener('click', e => {
+                    e.stopPropagation();
+                    showMonths = !showMonths;
+                    editYear   = false;
+                    renderPopup();
+                });
+                monthYearRow.appendChild(monthBtn);
+            }
 
             if (editYear) {
                 const yInput = mk('input', 'vkm-dp-year-input', { type: 'number', value: viewYear });
@@ -377,7 +422,7 @@ export default function (Alpine) {
 
             center.appendChild(monthYearRow);
 
-            if (selDay && selMonth && selYear) {
+            if (!isMonth && selDay && selMonth && selYear) {
                 const longDay = mk('div', 'vkm-dp-long-day');
                 longDay.textContent =
                     longDayName(selYear, selMonth, selDay) + ' ' +
@@ -402,22 +447,44 @@ export default function (Alpine) {
             const todayCls = userConfig.today || (userConfig.colors && userConfig.colors.today) || '';
 
             // ── Month list ───────────────────────────────────────────────────
-            if (showMonths) {
+            if (isMonth || showMonths) {
                 const grid = mk('div', 'vkm-dp-month-list');
+                const todayY = today.getFullYear();
+                const todayM = today.getMonth() + 1;
+
                 for (let m = 1; m <= 12; m++) {
-                    const isMActive = (m === viewMonth);
                     let mCls = 'vkm-dp-month-item';
-                    if (isMActive) {
+                    let isDis = false;
+
+                    if (isMonth) {
+                        const isSel = selYear === viewYear && selMonth === m;
+                        const isTod = todayY === viewYear && todayM === m;
+                        isDis = isMonthDisabled(m);
+                        if (isSel) {
+                            mCls += selectedCls ? ` ${selectedCls}` : ' selected';
+                        } else if (isTod) {
+                            mCls += todayCls ? ` ${todayCls}` : ' today';
+                        }
+                    } else if (m === viewMonth) {
                         mCls += selectedCls ? ` ${selectedCls}` : ' active';
                     }
+
                     const btn = mk('button', mCls, { type: 'button' });
                     btn.textContent = new Date(viewYear, m - 1, 1).toLocaleString(locale, { month: 'short' });
-                    btn.addEventListener('click', e => {
-                        e.stopPropagation();
-                        viewMonth  = m;
-                        showMonths = false;
-                        renderPopup();
-                    });
+                    if (isDis) {
+                        btn.disabled = true;
+                    } else {
+                        btn.addEventListener('click', e => {
+                            e.stopPropagation();
+                            if (isMonth) {
+                                pickMonth(m);
+                            } else {
+                                viewMonth  = m;
+                                showMonths = false;
+                                renderPopup();
+                            }
+                        });
+                    }
                     grid.appendChild(btn);
                 }
                 popup.appendChild(grid);
@@ -665,10 +732,25 @@ export default function (Alpine) {
 
         // ── Navigation / selection ───────────────────────────────────────────
         function navigate(dir) {
+            if (isMonth) {
+                viewYear += dir;
+                renderPopup();
+                return;
+            }
             viewMonth += dir;
             if (viewMonth > 12) { viewMonth = 1;  viewYear++; }
             if (viewMonth < 1)  { viewMonth = 12; viewYear--; }
             renderPopup();
+        }
+
+        function pickMonth(month) {
+            selMonth = month;
+            selYear  = viewYear;
+            selDay   = null;
+            const iso = currentIso();
+            el.value = isoToDisplay(iso);
+            saveValue(iso);
+            close();
         }
 
         function pickDay(day) {
@@ -725,6 +807,13 @@ export default function (Alpine) {
 
         // ── Typed input with mask ────────────────────────────────────────────
         function applyMask(raw) {
+            if (isMonth) {
+                const digits = raw.replace(/\D/g, '').slice(0, 6);
+                let out = digits.slice(0, 4);
+                if (digits.length > 4) out += '/' + digits.slice(4, 6);
+                return out;
+            }
+
             if (hasTime) {
                 const digits = raw.replace(/\D/g, '').slice(0, 12);
                 let out = digits.slice(0, 4);
@@ -747,7 +836,7 @@ export default function (Alpine) {
             // Only rewrite if actually different to avoid cursor jump
             if (el.value !== masked) el.value = masked;
 
-            const targetLen = hasTime ? 16 : 10;
+            const targetLen = isMonth ? 7 : (hasTime ? 16 : 10);
             if (masked.length === targetLen) {
                 const iso = displayToIso(masked);
                 if (iso) {
@@ -764,7 +853,7 @@ export default function (Alpine) {
         // ── Event listeners ──────────────────────────────────────────────────
         el.addEventListener('click', () => isOpen ? close() : open());
         el.addEventListener('input', onInput);
-        el.setAttribute('placeholder', hasTime ? 'YYYY/MM/DD HH:mm' : 'YYYY/MM/DD');
+        el.setAttribute('placeholder', isMonth ? 'YYYY/MM' : (hasTime ? 'YYYY/MM/DD HH:mm' : 'YYYY/MM/DD'));
         el.setAttribute('autocomplete', 'off');
 
         // Click-outside (capture phase catches it before anything else)

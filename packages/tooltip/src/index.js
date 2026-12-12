@@ -15,10 +15,19 @@ export default function (Alpine) {
         const theme = getTheme(modifiers);
 
         // Find trigger and template
-        const triggerEl = el.querySelector('[data-trigger]') || el;
-        const templateEl = el.querySelector('template[data-html]')
-            || (el.parentElement ? el.parentElement.querySelector(':scope > template[data-html]') : null)
+        const triggerEl = el;
+        const templateEl = el.querySelector('template:not([x-if]):not([x-for])')
             || (expression && expression.startsWith('#') ? document.querySelector(expression) : null);
+
+        // Teleport target: honour user-specified x-teleport on the template, default to document.body
+        let teleportSelector = null;
+        if (templateEl) {
+            const teleportAttr = templateEl.getAttributeNames().find(n => n === 'x-teleport' || n.startsWith('x-teleport.'));
+            if (teleportAttr) {
+                teleportSelector = templateEl.getAttribute(teleportAttr);
+                templateEl.removeAttribute(teleportAttr);
+            }
+        }
 
         // Determine if interactive hover bridge should be enabled
         const isInteractive = isClick || modifiers.includes('interactive') || Boolean(templateEl);
@@ -180,7 +189,22 @@ export default function (Alpine) {
             }
 
             tooltipWrapper.appendChild(tooltipCard);
-            document.body.appendChild(tooltipWrapper);
+
+            let teleportTarget = document.body;
+            if (teleportSelector) {
+                try {
+                    const found = document.querySelector(teleportSelector);
+                    if (found) {
+                        teleportTarget = found;
+                    } else {
+                        console.warn(`[x-tooltip] x-teleport target "${teleportSelector}" was not found, falling back to <body>.`);
+                    }
+                } catch {
+                    console.warn(`[x-tooltip] Invalid selector for x-teleport "${teleportSelector}", falling back to <body>.`);
+                }
+            }
+
+            teleportTarget.appendChild(tooltipWrapper);
 
             // Hover bridge listeners on the tooltip container
             if (isInteractive && !isClick) {

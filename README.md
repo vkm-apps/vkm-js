@@ -8,16 +8,15 @@ A lightweight, robust, and accessible collection of UI plugins for **Alpine.js**
 
 | Package | Type | Directive / Helper | Description |
 | :--- | :--- | :--- | :--- |
-| [`@vkm-js/animate`](#-1-animate-vkm-jsanimate) | Directive | `x-animate` | Viewport & scroll animations (`fade`, `zoom`, `up`, `down`) |
-| [`@vkm-js/closeable`](#-2-closeable-vkm-jscloseable) | Directive | `x-closeable` | Dynamic dismiss button with DOM removal, confirm dialog, or class toggle |
-| [`@vkm-js/datepicker`](#-3-datepicker-vkm-jsdatepicker) | Directive | `x-datepicker` | Masked date & datetime picker with time selection, range locking, and Livewire sync |
-| [`@vkm-js/dropdown`](#-4-dropdown-vkm-jsdropdown) | Directive | `x-dropdown` | Accessible floating dropdown with keyboard trap, arrow navigation, and teleport |
-| [`@vkm-js/editor`](#-5-editor-vkm-jseditor) | Component | `x-data="editor(...)"` | Rich WYSIWYG editor with debounced Livewire sync & table builder modal |
-| [`@vkm-js/modal`](#-6-modal-vkm-jsmodal) | Directive | `x-modal` | Accessible modal dialog with body scroll lock & automated backdrop management |
-| [`@vkm-js/money`](#-7-money-vkm-jsmoney) | Directive | `x-money` | Formats raw numbers into localized currency representations using `Intl` |
-| [`@vkm-js/tooltip`](#-8-tooltip-vkm-jstooltip) | Directive | `x-tooltip` | Floating tooltips & popovers powered by Floating UI with rich HTML templates |
-| [`@vkm-js/validation`](#-9-validation-vkm-jsvalidation) | Component | `x-data="validation(...)"` | Laravel-style form validator with floating tooltips or inline feedback |
-| [`@vkm-js/alert`](#-10-alert-vkm-jsalert) | Magic | `$toast`, `$alert` | SweetAlert alternative for toast notifications and confirm modal dialogs |
+| [`@vkm-js/animate`](#1-animate-vkm-jsanimate) | Directive | `x-animate` | Viewport & scroll animations (`fade`, `zoom`, `up`, `down`) |
+| [`@vkm-js/closeable`](#2-closeable-vkm-jscloseable) | Directive | `x-closeable` | Dynamic dismiss button with DOM removal, confirm dialog, or class toggle |
+| [`@vkm-js/datepicker`](#3-datepicker-vkm-jsdatepicker) | Directive | `x-datepicker` | Masked date, month & datetime picker with time selection, range locking, and Livewire sync |
+| [`@vkm-js/dropdown`](#4-dropdown-vkm-jsdropdown) | Directive | `x-dropdown` | Accessible floating dropdown with keyboard trap, arrow navigation, and teleport |
+| [`@vkm-js/modal`](#5-modal-vkm-jsmodal) | Directive | `x-modal` | Accessible modal dialog with body scroll lock & automated backdrop management |
+| [`@vkm-js/money`](#6-money-vkm-jsmoney) | Directive | `x-money` | Formats raw numbers into localized currency representations using `Intl` |
+| [`@vkm-js/tooltip`](#7-tooltip--popover-vkm-jstooltip) | Directive | `x-tooltip` | Floating tooltips & popovers powered by Floating UI with rich HTML templates |
+| [`@vkm-js/validation`](#8-validation-vkm-jsvalidation) | Component | `x-data="validation(...)"` | Laravel-style form validator with floating tooltips or inline feedback |
+| [`@vkm-js/alert`](#9-alert-vkm-jsalert) | Magic | `$toast`, `$alert` | SweetAlert alternative for toast notifications and confirm modal dialogs |
 
 ---
 
@@ -162,7 +161,7 @@ npm install @vkm-js/closeable
 
 ### 3. DatePicker (`@vkm-js/datepicker`)
 
-A date and datetime picker featuring automated input masking (`YYYY/MM/DD` or `YYYY/MM/DD HH:mm`), month/year jumpers, date range locking, Livewire synchronization, and dark mode support. Required styles are automatically injected into `<head>` (`#vkm-dp-styles`).
+A date, month, and datetime picker featuring automated input masking (`YYYY/MM/DD`, `YYYY/MM`, or `YYYY/MM/DD HH:mm`), month/year jumpers, date range locking, Livewire synchronization, and dark mode support. Required styles are automatically injected into `<head>` (`#vkm-dp-styles`).
 
 #### Installation
 ```bash
@@ -177,6 +176,7 @@ npm install @vkm-js/datepicker
 #### Modifiers & Data Attributes
 | Modifier / Attribute | Type | Description |
 | :--- | :--- | :--- |
+| `.month` | Modifier | Enables month/year-only mode (`YYYY/MM` display, `YYYY-MM` stored value) without day selection (ignores `.time` if combined) |
 | `.time` | Modifier | Enables datetime mode (`YYYY/MM/DD HH:mm`) with an interactive time footer (hour/minute steppers, wheel support, "Now", and "Done" buttons) |
 | `.range` | Modifier | Marks the picker as part of a date range |
 | `.start` / `.end` | Modifier | Defines role in a range pair. When `.end` is picked, dates prior to `.start` are disabled automatically |
@@ -190,6 +190,9 @@ npm install @vkm-js/datepicker
 ```html
 <!-- Single Date with Livewire sync -->
 <input type="text" x-datepicker.live data-model="publishDate" />
+
+<!-- Month & Year Picker (mask: YYYY/MM, stored: YYYY-MM) -->
+<input type="text" x-datepicker.month placeholder="Select month" />
 
 <!-- Date & Time Picker (mask: YYYY/MM/DD HH:mm, ISO: YYYY-MM-DD HH:mm:00) -->
 <input type="text" x-datepicker.time.el placeholder="Select date & time" />
@@ -273,60 +276,7 @@ npm install @vkm-js/dropdown @alpinejs/anchor @alpinejs/focus
 
 ---
 
-### 5. Editor (`@vkm-js/editor`)
-
-A rich WYSIWYG editor designed for Livewire applications. Features 500ms debounced synchronization, plain-text paste sanitation, formatting toolbars, color pickers, and a comprehensive table builder modal.
-
-#### Installation
-```bash
-npm install @vkm-js/editor
-```
-
-#### Quick Start
-```html
-<!-- 1. Mount the Table Modal singleton once in your application layout -->
-<div x-data="editorTableModal" x-show="showModal" class="fixed inset-0 z-9999" x-cloak>
-    <!-- Modal overlay & table controls -->
-</div>
-
-<!-- 2. Editor Component Instance -->
-<div x-data="editor('blog-editor', 'post.content', $wire)" class="border rounded-md">
-    <!-- Toolbar -->
-    <div class="flex gap-2 p-2 border-b bg-gray-50">
-        <button type="button" @click="action.bold()"><b>B</b></button>
-        <button type="button" @click="action.italic()"><i>I</i></button>
-        <button type="button" @click="table.openModal()">Table</button>
-    </div>
-
-    <!-- Contenteditable Area -->
-    <div contenteditable="true" 
-         x-ref="editor" 
-         @input="save()"
-         @paste.prevent="handlePaste"
-         class="p-4 min-h-[200px] outline-none"></div>
-</div>
-```
-
-#### Arguments: `editor(id, model, $wire, watchFor = null)`
-* `id`: Unique DOM ID for this editor instance.
-* `model`: Livewire model path string (e.g., `'post.body'`).
-* `$wire`: Reference to the Livewire component JavaScript object.
-* `watchFor`: *(Optional)* Name of property to watch for dynamic model switching (e.g., `'activeTab'`).
-
-#### Available Submodules
-| Module | Primary Methods |
-| :--- | :--- |
-| `action` | `bold()`, `italic()`, `underline()`, `strikeThrough()`, `heading(level)`, `align(type)`, `list(type)`, `updateFormattingState()` |
-| `color` | `open()`, `apply(colorHex)` |
-| `table` | `openModal()` (dispatches table builder modal), context menu commands |
-| `link` | `open()`, `insert(url)` |
-| `image` | `open()`, selection memory handling |
-| `video` | Video embed insertion |
-| `cleanup` | Strips formatting and sanitizes elements |
-
----
-
-### 6. Modal (`@vkm-js/modal`)
+### 5. Modal (`@vkm-js/modal`)
 
 Accessible modal dialog manager that auto-injects backdrop overlays, restricts background scrolling, and supports customizable transitions.
 
@@ -373,7 +323,7 @@ window.dispatchEvent(new CustomEvent('close-modal'));
 
 ---
 
-### 7. Money (`@vkm-js/money`)
+### 6. Money (`@vkm-js/money`)
 
 Formats raw numbers into localized currency representations using browser-native `Intl.NumberFormat`, with built-in currency symbol fallback overrides (JPY, AUD, CNY, INR, RUB, ZAR, etc.).
 
@@ -409,7 +359,7 @@ Modifiers are order-independent:
 
 ---
 
-### 8. Tooltip & Popover (`@vkm-js/tooltip`)
+### 7. Tooltip & Popover (`@vkm-js/tooltip`)
 
 Unified tooltip and popover engine built on `@floating-ui/dom` and styled for Tailwind CSS. Supports unquoted text, reactive Alpine bindings, rotating diamond arrows, interactive hover bridges (150ms buffer), and rich HTML templates.
 
@@ -444,26 +394,34 @@ npm install @vkm-js/tooltip
 </button>
 ```
 
-##### 2. Rich HTML Popover (`<template data-html>`)
-The interactive hover bridge automatically allows moving the cursor inside the popup without closing it:
+##### 2. Rich HTML Popover (`<template>`)
+The interactive hover bridge automatically allows moving the cursor inside the popup without closing it. Add `<template>` directly inside your element (and optionally `x-teleport` to customize the container):
 ```html
-<div x-tooltip.click.bottom-start>
-    <button data-trigger class="px-3 py-1.5 bg-zinc-800 text-white rounded">
-        Account Actions
-    </button>
-    <template data-html>
+<button type="button" x-tooltip.click.bottom-start class="px-3 py-1.5 bg-zinc-800 text-white rounded">
+    Account Actions
+    <template>
         <div class="w-64 p-2 space-y-2">
             <h4 class="font-semibold text-sm">Quick Settings</h4>
             <p class="text-xs text-zinc-500">Manage billing and subscription.</p>
             <button class="w-full text-xs bg-indigo-600 text-white py-1 rounded">Upgrade</button>
         </div>
     </template>
-</div>
+</button>
+```
+
+###### Custom Teleport Target (`x-teleport`)
+```html
+<button type="button" x-tooltip>
+    More info
+    <template x-teleport="#modal-root">
+        <div class="p-2">Teleported to #modal-root</div>
+    </template>
+</button>
 ```
 
 ---
 
-### 9. Validation (`@vkm-js/validation`)
+### 8. Validation (`@vkm-js/validation`)
 
 Form validation component providing Laravel-inspired rule declarations, array wildcard field matching (`items.*.name`), live error tooltips or inline feedback, and automated submit button locking during validation checks.
 
@@ -513,7 +471,7 @@ npm install @vkm-js/validation
 
 ---
 
-### 10. Alert (`@vkm-js/alert`)
+### 9. Alert (`@vkm-js/alert`)
 
 A lightweight toast notification and dialog management plugin styled with Tailwind CSS. Acts as a modern replacement for SweetAlert2, automatically injecting its own containers and backdrop overlays into the DOM.
 
